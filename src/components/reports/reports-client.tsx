@@ -4,6 +4,8 @@ import {
   CalendarDays,
   ChevronDown,
   Download,
+  FileArchive,
+  FileText,
   Receipt,
   TrendingUp,
   Wallet,
@@ -40,6 +42,13 @@ function shiftDay(isoDay: string, days: number): string {
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 }
+
+function pdfQuery(desde: string, hasta: string): string {
+  return `?desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}`;
+}
+
+const DOWNLOAD_LINK_CLASS =
+  "inline-flex h-9 items-center justify-center gap-2 rounded-xl border border-line bg-ink-900/70 px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-gold/50 hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50";
 
 export function ReportsClient({ reporte }: { reporte: ReporteDTO }) {
   const router = useRouter();
@@ -122,15 +131,33 @@ export function ReportsClient({ reporte }: { reporte: ReporteDTO }) {
           title="Rango de fechas"
           description="Las fechas se interpretan en hora de Venezuela (America/Caracas)."
           action={
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={exportCsv}
-              disabled={reporte.ventas.length === 0}
-              icon={<Download className="h-3.5 w-3.5" />}
-            >
-              Exportar CSV
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <a
+                href={`/api/reportes/pdf${pdfQuery(desde, hasta)}`}
+                download
+                className={DOWNLOAD_LINK_CLASS}
+              >
+                <FileText className="h-3.5 w-3.5" />
+                Reporte PDF
+              </a>
+              <a
+                href={`/api/export/pdf${pdfQuery(desde, hasta)}`}
+                download
+                className={DOWNLOAD_LINK_CLASS}
+              >
+                <FileArchive className="h-3.5 w-3.5" />
+                Todo ZIP
+              </a>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={exportCsv}
+                disabled={reporte.ventas.length === 0}
+                icon={<Download className="h-3.5 w-3.5" />}
+              >
+                Exportar CSV
+              </Button>
+            </div>
           }
         />
 
@@ -298,14 +325,24 @@ export function ReportsClient({ reporte }: { reporte: ReporteDTO }) {
                                     </span>
                                   </div>
                                 ))}
-                                <div className="flex items-center justify-between border-t border-line-soft pt-2 text-[11px] text-zinc-500">
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft pt-2 text-[11px] text-zinc-500">
                                   <span>
                                     Tasa aplicada:{" "}
                                     {venta.tasaCambioAplicada.toFixed(2)} Bs/USD
                                   </span>
-                                  <span className="font-medium text-gold-soft">
-                                    Total: {formatUSD(venta.totalUSD)}
-                                  </span>
+                                  <div className="flex items-center gap-3">
+                                    <span className="font-medium text-gold-soft">
+                                      Total: {formatUSD(venta.totalUSD)}
+                                    </span>
+                                    <a
+                                      href={`/api/facturas/${venta.numeroFactura}`}
+                                      download
+                                      className="inline-flex items-center gap-1 font-medium text-gold transition-colors hover:text-gold-soft"
+                                    >
+                                      <FileText className="h-3 w-3" />
+                                      Factura PDF
+                                    </a>
+                                  </div>
                                 </div>
                               </div>
                             </td>

@@ -9,6 +9,7 @@ import {
   LogOut,
   Menu,
   ScanBarcode,
+  Settings,
   Users,
   Wallet,
   X,
@@ -78,6 +79,7 @@ const PAGE_TITLES: Array<[string, string]> = [
   ["/admin", "Panel general"],
   ["/pos", "Punto de venta"],
   ["/cierre", "Cierre de caja"],
+  ["/ajustes", "Ajustes"],
 ];
 
 function titleFor(pathname: string): string {
@@ -190,6 +192,21 @@ function NavContent({
             ))}
           </div>
         ) : null}
+
+        <div className="space-y-1">
+          <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-600">
+            Preferencias
+          </p>
+          <NavLink
+            item={{
+              href: "/ajustes",
+              label: "Ajustes",
+              icon: <Settings className="h-4 w-4" />,
+            }}
+            pathname={pathname}
+            onNavigate={onNavigate}
+          />
+        </div>
       </nav>
 
       <div className="border-t border-line-soft p-3">

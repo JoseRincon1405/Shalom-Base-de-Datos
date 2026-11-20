@@ -3,6 +3,7 @@
 import {
   CalendarDays,
   ChevronDown,
+  FileText,
   Package,
   Printer,
   Receipt,
@@ -114,6 +115,16 @@ export function CierreClient({
           >
             Actualizar
           </Button>
+          <a
+            href={`/api/reportes/pdf?desde=${encodeURIComponent(
+              reporte.desde,
+            )}&hasta=${encodeURIComponent(reporte.hasta)}`}
+            download
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-xl border border-line bg-ink-900/70 px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-gold/50 hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            Cierre PDF
+          </a>
           <Button
             variant="outline"
             size="sm"
@@ -250,6 +261,14 @@ export function CierreClient({
                                     </span>
                                   </div>
                                 ))}
+                                <a
+                                  href={`/api/facturas/${venta.numeroFactura}`}
+                                  download
+                                  className="inline-flex items-center gap-1 pt-1 text-[11px] font-medium text-gold transition-colors hover:text-gold-soft"
+                                >
+                                  <FileText className="h-3 w-3" />
+                                  Factura PDF
+                                </a>
                               </div>
                             </td>
                           </tr>

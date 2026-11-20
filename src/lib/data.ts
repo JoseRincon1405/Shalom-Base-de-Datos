@@ -214,12 +214,7 @@ function mapVenta(
   };
 }
 
-export async function getReporte(
-  desdeInput?: string,
-  hastaInput?: string,
-): Promise<ReporteDTO> {
-  await connection();
-
+function resolveReporteRange(desdeInput?: string, hastaInput?: string) {
   const desdeISO = parseDateInput(desdeInput);
   const hastaISO = parseDateInput(hastaInput);
 
@@ -229,7 +224,23 @@ export async function getReporte(
   const desde = caracasDayRange(desdeFinal).desde;
   const hasta = caracasDayRange(hastaFinal).hasta;
 
-  const where = { fecha: { gte: desde, lte: hasta } };
+  return {
+    desdeFinal,
+    hastaFinal,
+    where: { fecha: { gte: desde, lte: hasta } },
+  };
+}
+
+export async function getReporte(
+  desdeInput?: string,
+  hastaInput?: string,
+): Promise<ReporteDTO> {
+  await connection();
+
+  const { desdeFinal, hastaFinal, where } = resolveReporteRange(
+    desdeInput,
+    hastaInput,
+  );
 
   const [ventas, totales, pagos] = await Promise.all([
     prisma.venta.findMany({
@@ -274,12 +285,48 @@ export async function getReporte(
   };
 }
 
+export async function getVentaPorNumero(
+  numeroFactura: number,
+): Promise<VentaDTO | null> {
+  await connection();
+
+  const venta = await prisma.venta.findUnique({
+    where: { numeroFactura },
+    include: {
+      usuario: { select: { nombre: true } },
+      detalles: true,
+    },
+  });
+
+  return venta ? mapVenta(venta) : null;
+}
+
+export async function getVentasReporte(
+  desdeInput?: string,
+  hastaInput?: string,
+): Promise<VentaDTO[]> {
+  await connection();
+
+  const { where } = resolveReporteRange(desdeInput, hastaInput);
+
+  const ventas = await prisma.venta.findMany({
+    where,
+    orderBy: { fecha: "desc" },
+    include: {
+      usuario: { select: { nombre: true } },
+      detalles: true,
+    },
+  });
+
+  return ventas.map(mapVenta);
+}
+
 export async function getCierre(): Promise<ReporteDTO> {
   const hoy = caracasTodayISO();
   return getReporte(hoy, hoy);
 }
 
-export async function getDashboardData(): Promise<{
+export type DashboardData = {
   tasa: number;
   ventasHoy: { cantidad: number; totalUSD: number; totalVES: number };
   ticketPromedioUSD: number;
@@ -287,7 +334,9 @@ export async function getDashboardData(): Promise<{
   productosBajoStock: ProductoDTO[];
   usuariosActivos: number;
   ultimasVentas: VentaDTO[];
-}> {
+};
+
+export async function getDashboardData(): Promise<DashboardData> {
   await connection();
 
   const hoy = caracasTodayISO();

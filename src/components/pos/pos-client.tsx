@@ -4,6 +4,7 @@ import {
   BadgeCheck,
   Barcode,
   CheckCircle2,
+  Download,
   Minus,
   Plus,
   Receipt,
@@ -458,9 +459,25 @@ export function PosClient({
         description="El inventario y la tasa quedaron actualizados."
         size="sm"
         footer={
-          <Button onClick={() => setSuccess(null)} icon={<Receipt className="h-4 w-4" />}>
-            Nueva venta
-          </Button>
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setSuccess(null)}
+              icon={<Receipt className="h-4 w-4" />}
+            >
+              Nueva venta
+            </Button>
+            {success ? (
+              <a
+                href={`/api/facturas/${success.numeroFactura}`}
+                download
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-gold/40 bg-transparent px-4 text-sm font-medium text-gold transition-colors hover:bg-gold/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+              >
+                <Download className="h-4 w-4" />
+                Factura PDF
+              </a>
+            ) : null}
+          </>
         }
       >
         {success ? (
