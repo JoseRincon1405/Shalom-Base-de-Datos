@@ -94,8 +94,12 @@ export function ThermalTicket({
           <span>{money(data.subtotal)}</span>
         </div>
         <div className={styles.row}>
-          <span>I.V.A ({data.config.ivaAlicuota}%)</span>
-          <span>{money(data.iva)}</span>
+          <span>
+            {data.config.aplicaIva
+              ? `I.V.A (${data.config.ivaAlicuota}%)`
+              : "I.V.A"}
+          </span>
+          <span>{data.config.aplicaIva ? money(data.iva) : "EXENTO"}</span>
         </div>
         <div className={cn(styles.row, styles.totalRow)}>
           <span>TOTAL</span>

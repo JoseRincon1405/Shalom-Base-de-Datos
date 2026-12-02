@@ -157,7 +157,13 @@ function buildBlocks(venta: VentaDTO, overrides?: TicketOverrides) {
   blocks.push({ type: "rule" });
 
   pushRow(blocks, "SUB-TOTAL", money(data.subtotal));
-  pushRow(blocks, `I.V.A (${data.config.ivaAlicuota}%)`, money(data.iva));
+  pushRow(
+    blocks,
+    data.config.aplicaIva
+      ? `I.V.A (${data.config.ivaAlicuota}%)`
+      : "I.V.A",
+    data.config.aplicaIva ? money(data.iva) : "EXENTO",
+  );
   pushRow(blocks, "TOTAL", money(data.total), { bold: true, size: 8.5 });
 
   blocks.push({ type: "rule" });

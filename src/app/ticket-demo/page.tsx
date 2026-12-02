@@ -34,8 +34,8 @@ export default async function TicketDemoPage({
 
       <p className="no-print mx-auto mt-4 max-w-3xl text-center text-[11px] leading-relaxed text-zinc-600">
         Datos de ejemplo: INVERSIONES SHALOM, F.P. · Factura 00094624 · 14
-        unidades · Base imponible + IVA 16% desglosados desde un total que ya
-        incluye IVA.
+        unidades · Productos exentos de IVA: el total coincide con el
+        subtotal.
       </p>
     </main>
   );

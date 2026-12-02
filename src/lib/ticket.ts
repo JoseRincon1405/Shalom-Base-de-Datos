@@ -17,7 +17,9 @@ const TICKET_TIME_ZONE = "America/Caracas";
 export type TicketConfig = {
   /** Prefijo de moneda, por ejemplo "Bs." o "Bss". */
   monedaPrefijo: string;
-  /** Alícuota de IVA en porcentaje (16 = 16%). */
+  /** Si la venta causa IVA. Por defecto los productos son exentos. */
+  aplicaIva: boolean;
+  /** Alícuota de IVA en porcentaje (16 = 16%), solo si aplicaIva es true. */
   ivaAlicuota: number;
   /** Si los precios de la venta ya incluyen IVA. */
   preciosIncluyenIva: boolean;
@@ -25,6 +27,7 @@ export type TicketConfig = {
 
 export const DEFAULT_TICKET_CONFIG: TicketConfig = {
   monedaPrefijo: TICKET_MONEDA_PREFIJO,
+  aplicaIva: false,
   ivaAlicuota: TICKET_IVA_ALICUOTA,
   preciosIncluyenIva: true,
 };
@@ -173,6 +176,11 @@ export function calcularDesgloseIva(
   config: TicketConfig = DEFAULT_TICKET_CONFIG,
 ): { subtotal: number; iva: number; total: number } {
   const totalRedondeado = round2(total);
+
+  if (!config.aplicaIva) {
+    return { subtotal: totalRedondeado, iva: 0, total: totalRedondeado };
+  }
+
   const factor = 1 + config.ivaAlicuota / 100;
 
   if (config.preciosIncluyenIva) {
