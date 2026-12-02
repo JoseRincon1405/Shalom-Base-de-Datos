@@ -6,6 +6,7 @@ import {
   Download,
   FileArchive,
   FileText,
+  Printer,
   Receipt,
   TrendingUp,
   Wallet,
@@ -35,6 +36,7 @@ const PAYMENT_STYLES: Record<MetodoPago, string> = {
   ZELLE: "bg-violet-400",
   EFECTIVO_VES: "bg-amber-400",
   MIXTO: "bg-gold",
+  PUNTO_VENTA: "bg-rose-400",
 };
 
 function shiftDay(isoDay: string, days: number): string {
@@ -340,7 +342,16 @@ export function ReportsClient({ reporte }: { reporte: ReporteDTO }) {
                                       className="inline-flex items-center gap-1 font-medium text-gold transition-colors hover:text-gold-soft"
                                     >
                                       <FileText className="h-3 w-3" />
-                                      Factura PDF
+                                      Ticket PDF
+                                    </a>
+                                    <a
+                                      href={`/facturas/${venta.numeroFactura}/ticket`}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="inline-flex items-center gap-1 font-medium text-gold transition-colors hover:text-gold-soft"
+                                    >
+                                      <Printer className="h-3 w-3" />
+                                      Imprimir
                                     </a>
                                   </div>
                                 </div>

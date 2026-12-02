@@ -37,6 +37,7 @@ export const METODO_PAGO_LABELS: Record<MetodoPago, string> = {
   ZELLE: "Zelle",
   EFECTIVO_VES: "Efectivo Bs",
   MIXTO: "Mixto",
+  PUNTO_VENTA: "Punto de venta",
 };
 
 export const METODO_PAGO_OPTIONS = (

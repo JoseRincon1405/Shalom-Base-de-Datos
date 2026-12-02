@@ -2,7 +2,7 @@ import PDFDocument from "pdfkit";
 
 import type { DashboardData } from "@/lib/data";
 import { APP_NAME, METODO_PAGO_LABELS } from "@/lib/constants";
-import type { ReporteDTO, VentaDTO } from "@/lib/types";
+import type { MetodoPago, ReporteDTO, VentaDTO } from "@/lib/types";
 import {
   formatDateTime,
   formatQuantity,
@@ -14,6 +14,14 @@ const PAGE_WIDTH = 612;
 const PAGE_HEIGHT = 792;
 const MARGIN = 42;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
+const CONTENT_BOTTOM = PAGE_HEIGHT - MARGIN - 40;
+const FOOTER_Y = PAGE_HEIGHT - MARGIN - 16;
+
+const INK = "#111827";
+const MUTED = "#6B7280";
+const LINE = "#E5E7EB";
+const ACCENT = "#B4862C";
+const ACCENT_SOFT = "#FBF5E8";
 
 type PdfDoc = PDFKit.PDFDocument;
 
@@ -25,26 +33,43 @@ type TableColumn = {
 };
 
 function createDocument(title: string): PdfDoc {
-  const doc = new PDFDocument({
+  return new PDFDocument({
     size: "LETTER",
     margin: MARGIN,
     info: { Title: title, Author: APP_NAME },
   });
+}
 
-  doc.on("pageAdded", () => {
+function drawFooters(doc: PdfDoc, title: string) {
+  const { start, count } = doc.bufferedPageRange();
+
+  for (let index = 0; index < count; index += 1) {
+    doc.switchToPage(start + index);
+
+    doc
+      .moveTo(MARGIN, FOOTER_Y - 10)
+      .lineTo(PAGE_WIDTH - MARGIN, FOOTER_Y - 10)
+      .lineWidth(0.5)
+      .strokeColor(LINE)
+      .stroke();
+
     doc
       .font("Helvetica")
       .fontSize(8)
-      .fillColor("#6B7280")
-      .text(
-        `${APP_NAME} · ${title}`,
-        MARGIN,
-        PAGE_HEIGHT - 24,
-        { width: CONTENT_WIDTH, align: "center" },
-      );
-  });
+      .fillColor(MUTED)
+      .text(`${APP_NAME} · ${title}`, MARGIN, FOOTER_Y, {
+        width: CONTENT_WIDTH - 100,
+      });
 
-  return doc;
+    doc
+      .font("Helvetica")
+      .fontSize(8)
+      .fillColor(MUTED)
+      .text(`Página ${index + 1} de ${count}`, PAGE_WIDTH - MARGIN - 90, FOOTER_Y, {
+        width: 90,
+        align: "right",
+      });
+  }
 }
 
 function toBuffer(doc: PdfDoc): Promise<Buffer> {
@@ -59,22 +84,26 @@ function toBuffer(doc: PdfDoc): Promise<Buffer> {
   });
 }
 
+function paymentLabel(metodoPago: MetodoPago): string {
+  return METODO_PAGO_LABELS[metodoPago] ?? String(metodoPago);
+}
+
 function drawHeader(doc: PdfDoc, title: string, detail?: string): number {
   doc
     .font("Helvetica-Bold")
     .fontSize(20)
-    .fillColor("#111827")
+    .fillColor(INK)
     .text(APP_NAME, MARGIN, MARGIN);
   doc
     .font("Helvetica")
     .fontSize(9)
-    .fillColor("#6B7280")
+    .fillColor(MUTED)
     .text("Repostería", MARGIN, MARGIN + 26);
 
   doc
     .font("Helvetica-Bold")
     .fontSize(12)
-    .fillColor("#111827")
+    .fillColor(INK)
     .text(title, PAGE_WIDTH - MARGIN - 250, MARGIN, {
       width: 250,
       align: "right",
@@ -84,7 +113,7 @@ function drawHeader(doc: PdfDoc, title: string, detail?: string): number {
     doc
       .font("Helvetica")
       .fontSize(9)
-      .fillColor("#6B7280")
+      .fillColor(MUTED)
       .text(detail, PAGE_WIDTH - MARGIN - 250, MARGIN + 20, {
         width: 250,
         align: "right",
@@ -101,20 +130,110 @@ function drawHeader(doc: PdfDoc, title: string, detail?: string): number {
   return MARGIN + 68;
 }
 
+function drawInvoiceHeader(doc: PdfDoc, numero: string): number {
+  doc.rect(0, 0, PAGE_WIDTH, 118).fill(INK);
+  doc.rect(0, 118, PAGE_WIDTH, 3).fill(ACCENT);
+
+  doc.roundedRect(MARGIN, 30, 34, 34, 8).fill(ACCENT);
+  doc
+    .font("Helvetica-Bold")
+    .fontSize(18)
+    .fillColor("#FFFFFF")
+    .text(APP_NAME, MARGIN + 44, 29);
+  doc
+    .font("Helvetica")
+    .fontSize(8)
+    .fillColor("#B9C0CC")
+    .text(
+      "Repostería · Inventario y punto de venta",
+      MARGIN + 44,
+      55,
+      { width: 240 },
+    );
+
+  doc
+    .font("Helvetica-Bold")
+    .fontSize(20)
+    .fillColor("#FFFFFF")
+    .text("FACTURA", PAGE_WIDTH - MARGIN - 220, 29, {
+      width: 220,
+      align: "right",
+    });
+  doc
+    .font("Helvetica-Bold")
+    .fontSize(11)
+    .fillColor("#E6C878")
+    .text(`Nro. ${numero}`, PAGE_WIDTH - MARGIN - 220, 61, {
+      width: 220,
+      align: "right",
+    });
+
+  return 142;
+}
+
+function drawInvoiceMetaPanel(doc: PdfDoc, venta: VentaDTO, y: number): number {
+  const panelHeight = 76;
+  const columnWidth = (CONTENT_WIDTH - 32) / 2;
+
+  doc
+    .roundedRect(MARGIN, y, CONTENT_WIDTH, panelHeight, 8)
+    .fillAndStroke("#F8FAFC", LINE);
+  doc.rect(MARGIN, y, 4, panelHeight).fill(ACCENT);
+
+  const fields: Array<[string, string]> = [
+    ["Fecha", formatDateTime(venta.fecha)],
+    ["Cajero", venta.cajero],
+    ["Forma de pago", paymentLabel(venta.metodoPago)],
+    ["Tasa aplicada", `${formatVES(venta.tasaCambioAplicada)} / USD`],
+  ];
+
+  fields.forEach(([label, value], index) => {
+    const column = index % 2;
+    const row = Math.floor(index / 2);
+    const x = MARGIN + 16 + column * columnWidth;
+    const fieldY = y + 14 + row * 32;
+
+    doc
+      .font("Helvetica-Bold")
+      .fontSize(7)
+      .fillColor(MUTED)
+      .text(label.toUpperCase(), x, fieldY, { width: columnWidth - 12 });
+    doc
+      .font("Helvetica-Bold")
+      .fontSize(9.5)
+      .fillColor(INK)
+      .text(value, x, fieldY + 12, {
+        width: columnWidth - 12,
+        height: 12,
+        ellipsis: true,
+      });
+  });
+
+  return y + panelHeight + 22;
+}
+
 function drawSectionTitle(doc: PdfDoc, title: string, y: number): number {
   doc
     .font("Helvetica-Bold")
     .fontSize(11)
-    .fillColor("#111827")
+    .fillColor(INK)
     .text(title, MARGIN, y);
 
   return y + 18;
 }
 
-function drawTableHeader(doc: PdfDoc, columns: TableColumn[], y: number) {
-  doc.rect(MARGIN, y, CONTENT_WIDTH, 22).fill("#F3F4F6");
+function drawTableHeader(
+  doc: PdfDoc,
+  columns: TableColumn[],
+  y: number,
+  dark = false,
+) {
+  doc.rect(MARGIN, y, CONTENT_WIDTH, 22).fill(dark ? "#1F2937" : "#F3F4F6");
 
-  doc.font("Helvetica-Bold").fontSize(8).fillColor("#374151");
+  doc
+    .font("Helvetica-Bold")
+    .fontSize(8)
+    .fillColor(dark ? "#FFFFFF" : "#374151");
   for (const column of columns) {
     const align = column.align ?? "left";
     const x = align === "right" ? column.x + column.width - 6 : column.x + 6;
@@ -128,7 +247,7 @@ function drawTableHeader(doc: PdfDoc, columns: TableColumn[], y: number) {
     .moveTo(MARGIN, y + 22)
     .lineTo(PAGE_WIDTH - MARGIN, y + 22)
     .lineWidth(0.75)
-    .strokeColor("#9CA3AF")
+    .strokeColor(dark ? INK : "#9CA3AF")
     .stroke();
 }
 
@@ -140,11 +259,11 @@ function drawKeyValue(
   y: number,
   width: number,
 ) {
-  doc.font("Helvetica-Bold").fontSize(8).fillColor("#6B7280").text(label, x, y);
+  doc.font("Helvetica-Bold").fontSize(8).fillColor(MUTED).text(label, x, y);
   doc
     .font("Helvetica")
     .fontSize(9)
-    .fillColor("#111827")
+    .fillColor(INK)
     .text(value, x, y + 12, { width });
 }
 
@@ -161,18 +280,18 @@ function drawStatBoxes(
     const x = MARGIN + index * (boxWidth + gap);
     doc
       .roundedRect(x, y, boxWidth, 52, 5)
-      .fillAndStroke("#F9FAFB", "#E5E7EB");
+      .fillAndStroke("#F9FAFB", LINE);
     doc
       .font("Helvetica")
       .fontSize(7.5)
-      .fillColor("#6B7280")
+      .fillColor(MUTED)
       .text(stat.label.toUpperCase(), x + 8, y + 8, {
         width: boxWidth - 16,
       });
     doc
       .font("Helvetica-Bold")
       .fontSize(11)
-      .fillColor("#111827")
+      .fillColor(INK)
       .text(stat.value, x + 8, y + 25, {
         width: boxWidth - 16,
       });
@@ -189,62 +308,40 @@ function invoiceColumns(): TableColumn[] {
   ];
 }
 
-function drawInvoiceMeta(doc: PdfDoc, venta: VentaDTO, y: number): number {
-  drawKeyValue(
-    doc,
-    "Fecha",
-    formatDateTime(venta.fecha),
-    MARGIN,
-    y,
-    220,
-  );
-  drawKeyValue(doc, "Cajero", venta.cajero, MARGIN + 230, y, 250);
-  drawKeyValue(
-    doc,
-    "Forma de pago",
-    METODO_PAGO_LABELS[venta.metodoPago],
-    MARGIN,
-    y + 34,
-    220,
-  );
-  drawKeyValue(
-    doc,
-    "Tasa aplicada",
-    `${formatVES(venta.tasaCambioAplicada)} / USD`,
-    MARGIN + 230,
-    y + 34,
-    250,
-  );
-
-  return y + 68;
-}
-
 export async function buildInvoicePdf(venta: VentaDTO): Promise<Buffer> {
   const numero = String(venta.numeroFactura).padStart(6, "0");
   const doc = createDocument(`Factura ${numero}`);
   const columns = invoiceColumns();
+  const subtotalUSD = venta.detalles.reduce(
+    (total, detalle) => total + detalle.subtotalUSD,
+    0,
+  );
 
-  let y = drawHeader(doc, "FACTURA", `Nro. ${numero}`);
-  y = drawInvoiceMeta(doc, venta, y);
-  drawTableHeader(doc, columns, y);
+  let y = drawInvoiceHeader(doc, numero);
+  y = drawInvoiceMetaPanel(doc, venta, y);
+  drawTableHeader(doc, columns, y, true);
   y += 22;
 
-  for (const detalle of venta.detalles) {
+  venta.detalles.forEach((detalle, index) => {
     doc.font("Helvetica").fontSize(9);
     const descriptionLines = doc.heightOfString(detalle.nombreProducto, {
       width: columns[1].width - 12,
     });
-    const rowHeight = Math.max(24, descriptionLines + 10);
+    const rowHeight = Math.max(26, descriptionLines + 12);
 
-    if (y + rowHeight > PAGE_HEIGHT - MARGIN - 90) {
+    if (y + rowHeight > CONTENT_BOTTOM) {
       doc.addPage();
-      y = drawHeader(doc, "FACTURA", `Nro. ${numero}`);
-      y = drawInvoiceMeta(doc, venta, y);
-      drawTableHeader(doc, columns, y);
+      y = drawInvoiceHeader(doc, numero);
+      y = drawInvoiceMetaPanel(doc, venta, y);
+      drawTableHeader(doc, columns, y, true);
       y += 22;
     }
 
-    doc.font("Helvetica").fontSize(9).fillColor("#111827");
+    doc
+      .rect(MARGIN, y, CONTENT_WIDTH, rowHeight)
+      .fill(index % 2 === 0 ? "#FFFFFF" : "#F8FAFC");
+
+    doc.font("Helvetica").fontSize(9).fillColor(INK);
     doc.text(
       formatQuantity(detalle.cantidad, detalle.unidadMedida),
       columns[0].x + 6,
@@ -273,62 +370,90 @@ export async function buildInvoicePdf(venta: VentaDTO): Promise<Buffer> {
       .moveTo(MARGIN, y + rowHeight)
       .lineTo(PAGE_WIDTH - MARGIN, y + rowHeight)
       .lineWidth(0.5)
-      .strokeColor("#E5E7EB")
+      .strokeColor(LINE)
       .stroke();
 
     y += rowHeight;
-  }
-
-  const boxHeight = 132;
-  if (y + boxHeight + 54 > PAGE_HEIGHT - MARGIN - 40) {
-    doc.addPage();
-    y = drawHeader(doc, "FACTURA", `Nro. ${numero}`);
-  }
-
-  const boxX = PAGE_WIDTH - MARGIN - 260;
-  const boxY = y + 18;
-  doc
-    .roundedRect(boxX, boxY, 260, boxHeight, 6)
-    .fillAndStroke("#F9FAFB", "#E5E7EB");
-
-  const totals: Array<[string, string, boolean]> = [
-    ["Subtotal USD", formatUSD(venta.totalUSD), false],
-    ["Total USD", formatUSD(venta.totalUSD), true],
-    ["Total Bs", formatVES(venta.totalVES), true],
-    ["IVA", "Exento / No aplica", false],
-  ];
-
-  totals.forEach(([label, value, strong], index) => {
-    const rowY = boxY + 14 + index * 28;
-    doc
-      .font(strong ? "Helvetica-Bold" : "Helvetica")
-      .fontSize(strong ? 10 : 9)
-      .fillColor(strong ? "#111827" : "#4B5563")
-      .text(label, boxX + 14, rowY, { width: 110 });
-    doc
-      .font(strong ? "Helvetica-Bold" : "Helvetica")
-      .fontSize(strong ? 11 : 9)
-      .fillColor(strong ? "#111827" : "#374151")
-      .text(value, boxX + 130, rowY, { width: 116, align: "right" });
   });
 
-  const noteY = boxY + boxHeight + 22;
+  const boxHeight = 150;
+  if (y + boxHeight + 58 > CONTENT_BOTTOM) {
+    doc.addPage();
+    y = drawInvoiceHeader(doc, numero);
+    y = drawInvoiceMetaPanel(doc, venta, y);
+    drawTableHeader(doc, columns, y, true);
+    y += 22;
+  }
+
+  const boxY = y + 20;
+  const boxX = PAGE_WIDTH - MARGIN - 272;
+  const noteWidth = CONTENT_WIDTH - 292;
+
+  doc
+    .roundedRect(MARGIN, boxY, noteWidth, boxHeight, 8)
+    .fillAndStroke(ACCENT_SOFT, LINE);
   doc
     .font("Helvetica-Bold")
-    .fontSize(10)
-    .fillColor("#111827")
-    .text("Gracias por su compra", MARGIN, noteY, {
-      width: CONTENT_WIDTH,
-      align: "center",
+    .fontSize(13)
+    .fillColor(INK)
+    .text("Gracias por su compra", MARGIN + 14, boxY + 20, {
+      width: noteWidth - 28,
     });
   doc
     .font("Helvetica")
+    .fontSize(9)
+    .fillColor(MUTED)
+    .text(
+      "Conserve este documento para su control. Factura generada electrónicamente por inFlow.",
+      MARGIN + 14,
+      boxY + 48,
+      { width: noteWidth - 28 },
+    );
+  doc
+    .font("Helvetica-Bold")
     .fontSize(8)
-    .fillColor("#6B7280")
-    .text("Conserve este documento para su control.", MARGIN, noteY + 16, {
-      width: CONTENT_WIDTH,
-      align: "center",
+    .fillColor(ACCENT)
+    .text("PAGO REGISTRADO", MARGIN + 14, boxY + boxHeight - 34, {
+      width: noteWidth - 28,
     });
+
+  doc
+    .roundedRect(boxX, boxY, 272, boxHeight, 8)
+    .fillAndStroke("#FFFFFF", LINE);
+  doc.rect(boxX + 8, boxY, 256, 4).fill(ACCENT);
+  doc
+    .font("Helvetica-Bold")
+    .fontSize(10)
+    .fillColor(INK)
+    .text("Resumen de cobro", boxX + 14, boxY + 16, { width: 244 });
+
+  const totals: Array<[string, string, boolean, boolean]> = [
+    ["Subtotal USD", formatUSD(subtotalUSD), false, false],
+    ["Total USD", formatUSD(venta.totalUSD), true, true],
+    ["Total Bs", formatVES(venta.totalVES), true, false],
+    ["IVA", "Exento / No aplica", false, false],
+  ];
+
+  totals.forEach(([label, value, strong, highlight], index) => {
+    const rowY = boxY + 42 + index * 25;
+
+    if (highlight) {
+      doc.roundedRect(boxX + 10, rowY - 4, 252, 22, 4).fill(ACCENT_SOFT);
+    }
+
+    doc
+      .font(strong ? "Helvetica-Bold" : "Helvetica")
+      .fontSize(strong ? 10 : 9)
+      .fillColor(strong ? INK : "#4B5563")
+      .text(label, boxX + 16, rowY, { width: 110 });
+    doc
+      .font(strong ? "Helvetica-Bold" : "Helvetica")
+      .fontSize(strong ? 11 : 9)
+      .fillColor(strong ? INK : "#374151")
+      .text(value, boxX + 132, rowY, { width: 126, align: "right" });
+  });
+
+  drawFooters(doc, `Factura ${numero}`);
 
   return toBuffer(doc);
 }
@@ -352,14 +477,14 @@ function drawSalesTable(doc: PdfDoc, ventas: VentaDTO[], startY: number) {
   y += 22;
 
   for (const venta of ventas) {
-    if (y + 22 > PAGE_HEIGHT - MARGIN - 40) {
+    if (y + 22 > CONTENT_BOTTOM) {
       doc.addPage();
       y = drawHeader(doc, "DETALLE DE FACTURAS");
       drawTableHeader(doc, columns, y);
       y += 22;
     }
 
-    doc.font("Helvetica").fontSize(8).fillColor("#111827");
+    doc.font("Helvetica").fontSize(8).fillColor(INK);
     doc.text(`#${String(venta.numeroFactura).padStart(6, "0")}`, columns[0].x + 6, y + 6, {
       width: columns[0].width - 12,
     });
@@ -370,7 +495,7 @@ function drawSalesTable(doc: PdfDoc, ventas: VentaDTO[], startY: number) {
       width: columns[2].width - 12,
       ellipsis: true,
     });
-    doc.text(METODO_PAGO_LABELS[venta.metodoPago], columns[3].x + 6, y + 6, {
+    doc.text(paymentLabel(venta.metodoPago), columns[3].x + 6, y + 6, {
       width: columns[3].width - 12,
     });
     doc.text(formatUSD(venta.totalUSD), columns[4].x + 6, y + 6, {
@@ -386,7 +511,7 @@ function drawSalesTable(doc: PdfDoc, ventas: VentaDTO[], startY: number) {
       .moveTo(MARGIN, y + 22)
       .lineTo(PAGE_WIDTH - MARGIN, y + 22)
       .lineWidth(0.5)
-      .strokeColor("#E5E7EB")
+      .strokeColor(LINE)
       .stroke();
 
     y += 22;
@@ -431,8 +556,8 @@ export async function buildReportPdf(
   y += 22;
 
   for (const pago of reporte.pagos) {
-    doc.font("Helvetica").fontSize(9).fillColor("#111827");
-    doc.text(METODO_PAGO_LABELS[pago.metodoPago], MARGIN + 6, y + 6, {
+    doc.font("Helvetica").fontSize(9).fillColor(INK);
+    doc.text(paymentLabel(pago.metodoPago), MARGIN + 6, y + 6, {
       width: 208,
     });
     doc.text(String(pago.cantidadVentas), MARGIN + 220, y + 6, {
@@ -450,7 +575,7 @@ export async function buildReportPdf(
     y += 22;
   }
 
-  if (y + 60 > PAGE_HEIGHT - MARGIN - 40) {
+  if (y + 60 > CONTENT_BOTTOM) {
     doc.addPage();
     y = drawHeader(doc, "DETALLE DE FACTURAS");
   }
@@ -458,11 +583,14 @@ export async function buildReportPdf(
   y = drawSectionTitle(doc, "Detalle de facturas", y + 16);
   drawSalesTable(doc, reporte.ventas, y);
 
+  drawFooters(doc, title);
+
   return toBuffer(doc);
 }
 
 export async function buildDashboardPdf(data: DashboardData): Promise<Buffer> {
-  const doc = createDocument("Panel general");
+  const title = "Panel general";
+  const doc = createDocument(title);
   const y = drawHeader(doc, "PANEL GENERAL", "Resumen del día");
 
   drawStatBoxes(doc, y, [
@@ -505,7 +633,7 @@ export async function buildDashboardPdf(data: DashboardData): Promise<Buffer> {
     cursor += 22;
 
     for (const producto of data.productosBajoStock) {
-      doc.font("Helvetica").fontSize(9).fillColor("#111827");
+      doc.font("Helvetica").fontSize(9).fillColor(INK);
       doc.text(producto.nombre, MARGIN + 6, cursor + 6, { width: 288 });
       doc.text(
         formatQuantity(producto.stock, producto.unidadMedida),
@@ -525,6 +653,8 @@ export async function buildDashboardPdf(data: DashboardData): Promise<Buffer> {
 
   doc.addPage();
   drawSalesTable(doc, data.ultimasVentas, drawHeader(doc, "ÚLTIMAS VENTAS"));
+
+  drawFooters(doc, title);
 
   return toBuffer(doc);
 }

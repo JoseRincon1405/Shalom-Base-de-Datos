@@ -1,0 +1,131 @@
+.ticket {
+  --ticket-width: 80mm;
+  box-sizing: border-box;
+  width: var(--ticket-width);
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 5mm 4mm 7mm;
+  background: #ffffff;
+  color: #000000;
+  font-family: "Courier New", "Consolas", "Liberation Mono", monospace;
+  font-size: 11px;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  border-radius: 2px;
+  box-shadow: 0 20px 60px -32px rgba(0, 0, 0, 0.9);
+}
+
+.narrow {
+  --ticket-width: 58mm;
+  padding: 4mm 2.5mm 6mm;
+  font-size: 9.5px;
+}
+
+.header {
+  text-align: center;
+}
+
+.header p {
+  margin: 0;
+}
+
+.company {
+  font-size: 1.1em;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.gap {
+  height: 10px;
+}
+
+.meta,
+.items,
+.totals,
+.payments {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.row > span:first-child {
+  min-width: 0;
+}
+
+.row > span:last-child {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.metaNote {
+  margin: 2px 0 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.rule {
+  height: 0;
+  margin: 6px 0;
+  border: 0;
+  border-top: 1px dashed #000000;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 6px;
+}
+
+.itemDescription {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.itemAmount {
+  margin: 0;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.sectionTitle {
+  margin: 0 0 1px;
+  font-weight: 700;
+}
+
+.totalRow {
+  margin-top: 1px;
+  padding-top: 3px;
+  border-top: 1px dashed #000000;
+  font-size: 1.08em;
+  font-weight: 700;
+}
+
+.footer {
+  margin-top: 14px;
+  padding-top: 4px;
+  text-align: center;
+}
+
+.footer p {
+  margin: 0;
+}
+
+@media print {
+  .ticket {
+    border-radius: 0;
+    box-shadow: none;
+    margin: 0;
+  }
+}

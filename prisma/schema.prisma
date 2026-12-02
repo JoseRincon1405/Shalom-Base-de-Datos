@@ -30,6 +30,7 @@ enum MetodoPago {
   ZELLE
   EFECTIVO_VES
   MIXTO
+  PUNTO_VENTA
 }
 
 enum TipoMovimiento {

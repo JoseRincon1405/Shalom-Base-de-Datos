@@ -26,35 +26,46 @@ export async function GET(request: NextRequest) {
   }
 
   const { desde, hasta } = parsed.data;
-  const [reporte, dashboard, ventas] = await Promise.all([
-    getReporte(desde, hasta),
-    getDashboardData(),
-    getVentasReporte(desde, hasta),
-  ]);
 
-  const zip = new JSZip();
-  zip.file(`reporte-${desde}-a-${hasta}.pdf`, await buildReportPdf(reporte));
-  zip.file(`cierre-${reporte.desde}.pdf`, await buildReportPdf(reporte, "Cierre de caja"));
-  zip.file("panel-general.pdf", await buildDashboardPdf(dashboard));
+  try {
+    const [reporte, dashboard, ventas] = await Promise.all([
+      getReporte(desde, hasta),
+      getDashboardData(),
+      getVentasReporte(desde, hasta),
+    ]);
 
-  const facturas = zip.folder("facturas");
-  if (facturas) {
-    for (const venta of ventas) {
-      const nombre = `factura-${String(venta.numeroFactura).padStart(6, "0")}.pdf`;
-      facturas.file(nombre, await buildInvoicePdf(venta));
+    const zip = new JSZip();
+    zip.file(`reporte-${desde}-a-${hasta}.pdf`, await buildReportPdf(reporte));
+    zip.file(
+      `cierre-${reporte.desde}.pdf`,
+      await buildReportPdf(reporte, "Cierre de caja"),
+    );
+    zip.file("panel-general.pdf", await buildDashboardPdf(dashboard));
+
+    const facturas = zip.folder("facturas");
+    if (facturas) {
+      for (const venta of ventas) {
+        const nombre = `factura-${String(venta.numeroFactura).padStart(6, "0")}.pdf`;
+        facturas.file(nombre, await buildInvoicePdf(venta));
+      }
     }
+
+    const archivo = await zip.generateAsync({
+      type: "nodebuffer",
+      compression: "STORE",
+    });
+
+    return new Response(new Uint8Array(archivo), {
+      headers: {
+        "Content-Type": "application/zip",
+        "Content-Disposition": `attachment; filename="inflow-documentos-${desde}-a-${hasta}.zip"`,
+        "Cache-Control": "private, no-store",
+      },
+    });
+  } catch {
+    return Response.json(
+      { error: "No se pudo generar el ZIP de documentos. Intenta nuevamente." },
+      { status: 500 },
+    );
   }
-
-  const archivo = await zip.generateAsync({
-    type: "nodebuffer",
-    compression: "STORE",
-  });
-
-  return new Response(new Uint8Array(archivo), {
-    headers: {
-      "Content-Type": "application/zip",
-      "Content-Disposition": `attachment; filename="inflow-documentos-${desde}-a-${hasta}.zip"`,
-      "Cache-Control": "private, no-store",
-    },
-  });
 }

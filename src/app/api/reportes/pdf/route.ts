@@ -24,15 +24,22 @@ export async function GET(request: NextRequest) {
     return new Response("Rango de fechas inválido", { status: 400 });
   }
 
-  const reporte = await getReporte(parsed.data.desde, parsed.data.hasta);
-  const pdf = await buildReportPdf(reporte);
-  const nombre = `reporte-${reporte.desde}-a-${reporte.hasta}.pdf`;
+  try {
+    const reporte = await getReporte(parsed.data.desde, parsed.data.hasta);
+    const pdf = await buildReportPdf(reporte);
+    const nombre = `reporte-${reporte.desde}-a-${reporte.hasta}.pdf`;
 
-  return new Response(new Uint8Array(pdf), {
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${nombre}"`,
-      "Cache-Control": "private, no-store",
-    },
-  });
+    return new Response(new Uint8Array(pdf), {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="${nombre}"`,
+        "Cache-Control": "private, no-store",
+      },
+    });
+  } catch {
+    return Response.json(
+      { error: "No se pudo generar el reporte PDF. Intenta nuevamente." },
+      { status: 500 },
+    );
+  }
 }

@@ -7,6 +7,7 @@ import {
   Download,
   Minus,
   Plus,
+  Printer,
   Receipt,
   Search,
   ShoppingBag,
@@ -75,6 +76,8 @@ export function PosClient({
   const [notice, setNotice] = useState<Notice | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<SaleResult | null>(null);
+  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   const totals = useMemo(() => cartTotals(items, tasa), [items, tasa]);
@@ -142,6 +145,7 @@ export function PosClient({
 
   function checkout() {
     setError(null);
+    setDownloadError(null);
 
     if (items.length === 0) {
       setError("El carrito está vacío.");
@@ -166,6 +170,59 @@ export function PosClient({
       clear();
       router.refresh();
     });
+  }
+
+  function imprimirTicket() {
+    if (!success) return;
+
+    window.open(
+      `/facturas/${success.numeroFactura}/ticket?imprimir=1`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  }
+
+  async function descargarFactura() {
+    if (!success) return;
+
+    setDownloadError(null);
+    setDownloadingInvoice(true);
+
+    try {
+      const response = await fetch(
+        `/api/facturas/${success.numeroFactura}?formato=ticket`,
+        {
+          cache: "no-store",
+        },
+      );
+
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        throw new Error(
+          payload?.error ?? "No se pudo descargar la factura.",
+        );
+      }
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const enlace = document.createElement("a");
+      enlace.href = url;
+      enlace.download = `ticket-${String(success.numeroFactura).padStart(8, "0")}.pdf`;
+      document.body.appendChild(enlace);
+      enlace.click();
+      enlace.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setDownloadError(
+        error instanceof Error
+          ? error.message
+          : "No se pudo descargar la factura.",
+      );
+    } finally {
+      setDownloadingInvoice(false);
+    }
   }
 
   return (
@@ -468,14 +525,24 @@ export function PosClient({
               Nueva venta
             </Button>
             {success ? (
-              <a
-                href={`/api/facturas/${success.numeroFactura}`}
-                download
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-gold/40 bg-transparent px-4 text-sm font-medium text-gold transition-colors hover:bg-gold/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-              >
-                <Download className="h-4 w-4" />
-                Factura PDF
-              </a>
+              <>
+                <Button
+                  variant="outline"
+                  onClick={descargarFactura}
+                  loading={downloadingInvoice}
+                  disabled={downloadingInvoice}
+                  icon={<Download className="h-4 w-4" />}
+                >
+                  {downloadingInvoice ? "Generando…" : "Ticket PDF"}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={imprimirTicket}
+                  icon={<Printer className="h-4 w-4" />}
+                >
+                  Imprimir ticket
+                </Button>
+              </>
             ) : null}
           </>
         }
@@ -485,6 +552,11 @@ export function PosClient({
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
               <CheckCircle2 className="h-7 w-7" />
             </div>
+            {downloadError ? (
+              <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+                {downloadError}
+              </p>
+            ) : null}
             <div>
               <p className="text-xs uppercase tracking-wider text-zinc-500">
                 Factura

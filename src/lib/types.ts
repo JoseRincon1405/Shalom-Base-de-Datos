@@ -13,7 +13,8 @@ export type MetodoPago =
   | "PAGO_MOVIL"
   | "ZELLE"
   | "EFECTIVO_VES"
-  | "MIXTO";
+  | "MIXTO"
+  | "PUNTO_VENTA";
 
 export type TipoMovimiento =
   | "ENTRADA"

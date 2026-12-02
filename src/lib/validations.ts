@@ -15,6 +15,7 @@ export const METODOS_PAGO = [
   "ZELLE",
   "EFECTIVO_VES",
   "MIXTO",
+  "PUNTO_VENTA",
 ] as const;
 export const TIPOS_AJUSTE = ["ENTRADA", "AJUSTE_MERMA", "CORRECCION"] as const;
 
